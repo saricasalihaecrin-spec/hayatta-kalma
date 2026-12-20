@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hayatta Kalma — 3D Vadi</title>
+<style>
+:root{--glass:rgba(12,22,16,.78);--line:rgba(220,239,210,.22);--ink:#f1f5ec;--muted:#c1cfbd;--accent:#d5e9b8}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#17251c;color:var(--ink);font:14px/1.45 system-ui,Segoe UI,sans-serif}
+canvas{display:block;width:100%;height:100%}#hud{position:fixed;inset:0;pointer-events:none}
+.panel{background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(9px);border-radius:13px;padding:11px 13px;box-shadow:0 8px 30px #0002}
+#brand{position:absolute;top:16px;left:16px}#brand strong{font-size:19px;letter-spacing:.02em}#brand small{display:block;color:var(--muted);font-size:11px;letter-spacing:.12em;text-transform:uppercase}
+#stats{position:absolute;top:16px;right:16px;width:210px}#stats .line{display:flex;justify-content:space-between;gap:8px;margin:5px 0 2px;font-size:12px}.bar{height:6px;background:#536153;border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:var(--accent);width:70%}
+#help{position:absolute;left:16px;bottom:16px;max-width:290px;color:var(--muted);font-size:12px}#help b{color:var(--ink)}
+#objective{position:absolute;top:105px;left:16px;max-width:270px;font-size:12px;color:var(--muted)}#objective strong{color:var(--accent);display:block;margin-bottom:3px}
+#prompt{position:absolute;left:50%;bottom:18%;transform:translateX(-50%);font-weight:650;text-align:center;text-shadow:0 2px 6px #000;opacity:0;transition:opacity .15s}
+#toast{position:absolute;top:22%;left:50%;transform:translateX(-50%);padding:10px 16px;opacity:0;transition:opacity .2s;white-space:nowrap}
+#cross{position:absolute;left:50%;top:50%;width:5px;height:5px;border-radius:50%;background:#fff9;box-shadow:0 0 4px #000}
+#start{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(#102018aa,#101b15dd);z-index:5;padding:20px}
+#start .card{max-width:490px;text-align:center;padding:30px;background:rgba(15,27,19,.91);border:1px solid var(--line);border-radius:18px}
+#start h1{font-size:clamp(32px,6vw,52px);margin:0 0 5px}#start p{color:var(--muted)}button{pointer-events:auto;border:1px solid #8da77d;background:#506d46;color:white;border-radius:10px;padding:12px 20px;font:inherit;font-weight:700;cursor:pointer}button:hover{background:#658357}
+#shopToggle{position:absolute;right:16px;bottom:16px;pointer-events:auto}
+#shop{display:none;position:fixed;z-index:8;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,calc(100vw - 28px));max-height:80vh;overflow:auto;background:rgba(15,27,19,.97);border:1px solid #9db58b;border-radius:18px;padding:18px;box-shadow:0 18px 70px #0009;pointer-events:auto}
+#shop h2{margin:0 0 4px}#shop p{color:#c1cfbd;margin:5px 0 12px}#shop .item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid #ffffff22}#shop .item small{display:block;color:#bdcbb7}#shop button{padding:8px 12px;white-space:nowrap}#shopClose{float:right;background:#39483a}
+#mobile{display:none;position:absolute;left:16px;bottom:120px;gap:6px;pointer-events:auto}#mobile button{padding:10px 13px;background:#17251dcc}
+@media(max-width:700px){#stats{width:160px;top:12px;right:12px}#brand{top:12px;left:12px}#objective{top:95px;left:12px}#help{display:none}#mobile{display:flex}}
+</style>
+</head>
+<body>
+<div id="hud">
+ <div id="brand" class="panel"><small>3D hayatta kalma prototipi</small><strong>Unutulmuş Vadi</strong></div>
+ <div id="stats" class="panel">
+  <div style="font-weight:700;margin-bottom:5px">Yaşam durumu</div>
+  <div class="line"><span>❤️ Can</span><b id="healthN">100</b></div><div class="bar"><i id="healthB" style="background:#e77b72;width:100%"></i></div>
+  <div class="line"><span>⚔️ Rakipler</span><b id="enemyN">9 düşman</b></div>
+  <div class="line"><span>🪙 Para</span><b id="moneyHud">0</b></div>
+  <div class="line"><span>🍎 Açlık</span><b id="hungerN">78</b></div><div class="bar"><i id="hungerB"></i></div>
+  <div class="line"><span>💧 Susuzluk</span><b id="thirstN">72</b></div><div class="bar"><i id="thirstB"></i></div>
+  <div class="line"><span>🌿 Moral</span><b id="moraleN">68</b></div><div class="bar"><i id="moraleB"></i></div>
+  <div class="line"><span>🏡 Konfor</span><b id="comfortN">15</b></div><div class="bar"><i id="comfortB"></i></div>
+  <div style="font-size:11px;color:#c1cfbd;margin-top:7px" id="clock">1. Gün · 08:00 · Açık hava</div>
+ </div>
+ <div id="objective" class="panel"><strong>İLK HEDEF</strong>Çevreyi keşfet. Elif'i bul ve güvenli bir barınak hazırlamaya başla.</div>
+ <div id="cross"></div><div id="prompt"></div><div id="toast" class="panel"></div>
+ <div id="help" class="panel"><b>W A S D</b> Hareket · <b>Fare</b> Kamerayı döndür<br><b>Shift</b> Koş · <b>E</b> Etkileşim · <b>F / Tıkla</b> Kılıç saldırısı<br><span style="color:#9fb09b">İpucu: Elif'e veya parlayan kaynaklara yaklaş.</span></div>
+ <button id="shopToggle">🪙 Dükkan (B)</button>
+ <div id="mobile"><button data-key="w">▲</button><button data-key="a">◀</button><button data-key="s">▼</button><button data-key="d">▶</button><button id="mobileE">E</button><button id="mobileAttack">⚔️</button></div>
+</div>
+<div id="shop">
+ <button id="shopClose">Kapat</button><h2>🛒 Vadi Dükkanı</h2>
+ <p>Bakiyen: <b id="moneyN">0</b> 🪙</p>
+ <div class="item"><div><b>Keskin çelik kılıç</b><small>Saldırı gücünü artırır.</small></div><button data-buy="blade">35 🪙</button></div>
+ <div class="item"><div><b>Sağlam zırh</b><small>Gelen hasarı azaltır.</small></div><button data-buy="armor">45 🪙</button></div>
+ <div class="item"><div><b>İlk yardım kiti</b><small>Canını 35 puan yeniler.</small></div><button data-buy="heal">20 🪙</button></div>
+ <div class="item"><div><b>Hızlı botlar</b><small>Hareket hızını artırır.</small></div><button data-buy="boots">30 🪙</button></div>
+</div>
+<div id="start"><div class="card"><div style="color:#c5d9a8;letter-spacing:.15em;font-size:11px;font-weight:800">HAYATTA KALMA · 3D DÜNYA</div><h1>Unutulmuş Vadi</h1><p>Kadın karakterini kontrol et, vadide keşfe çık, yaklaşan rakiplerle mücadele et ve kazandığın paralarla dükkândan ekipman al.</p><p><b>WASD</b> hareket · <b>Fare</b> kamera · <b>E</b> etkileşim · <b>F</b> kılıç saldırısı</p><button id="play">Dünyaya gir</button><p style="font-size:11px">3D sahne için internet bağlantısı gerekir (Three.js CDN).</p></div></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x9db69a);scene.fog=new THREE.Fog(0x9db69a,28,95);
+const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,180);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;document.body.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xe6f2dc,0x435c43,2.0));
+const sun=new THREE.DirectionalLight(0xffedcf,2.3);sun.position.set(-20,35,15);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-35;sun.shadow.camera.right=35;sun.shadow.camera.top=35;sun.shadow.camera.bottom=-35;scene.add(sun);
+const mat=(c,rough=.9)=>new THREE.MeshStandardMaterial({color:c,roughness:rough});
+const groundMat=mat(0x55764c),grassMat=mat(0x6e8b58),barkMat=mat(0x62432d),leafMats=[mat(0x365b3d),mat(0x426a43),mat(0x52764a)],stoneMat=mat(0x777d70),woodMat=mat(0x8b6540),roofMat=mat(0x514a3b);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(180,180,40,40),groundMat);ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+// gentle terrain undulation via vertex positions
+const pos=ground.geometry.attributes.position;for(let i=0;i<pos.count;i++){const x=pos.getX(i),y=pos.getY(i);pos.setZ(i,Math.sin(x*.13)*.22+Math.cos(y*.11)*.18)}ground.geometry.computeVertexNormals();
+function tree(x,z,s=1){const g=new THREE.Group();const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.16*s,.25*s,2.4*s,7),barkMat);trunk.position.y=1.2*s;trunk.castShadow=true;g.add(trunk);for(let j=0;j<3;j++){const crown=new THREE.Mesh(new THREE.ConeGeometry((1.15-j*.18)*s,2.1*s,7),leafMats[(j+Math.floor(x+z+20))%3]);crown.position.y=(2.3+j*.62)*s;crown.castShadow=true;g.add(crown)}g.position.set(x,0,z);scene.add(g);return g}
+function rock(x,z,s=1){const r=new THREE.Mesh(new THREE.DodecahedronGeometry(s,0),stoneMat);r.position.set(x,s*.45,z);r.scale.y=.65;r.castShadow=true;scene.add(r);return r}
+let seed=19;function rand(){seed=(seed*9301+49297)%233280;return seed/233280}
+for(let i=0;i<115;i++){let x=(rand()-.5)*95,z=(rand()-.5)*95;if(Math.hypot(x,z)<9)continue;if(x>10&&x<22&&z>-7&&z<8)continue;tree(x,z,.7+rand()*.65)}
+for(let i=0;i<24;i++){let x=(rand()-.5)*65,z=(rand()-.5)*65;if(Math.hypot(x,z)>7)rock(x,z,.35+rand()*.65)}
+// stream
+const streamMat=new THREE.MeshStandardMaterial({color:0x5d9da0,transparent:true,opacity:.78,roughness:.25});
+const stream=new THREE.Mesh(new THREE.BoxGeometry(5,.08,55),streamMat);stream.position.set(-15,.06,4);scene.add(stream);
+// small cabin
+const cabin=new THREE.Group();const base=new THREE.Mesh(new THREE.BoxGeometry(6,3.3,5),woodMat);base.position.y=1.65;base.castShadow=true;base.receiveShadow=true;cabin.add(base);
+const roof=new THREE.Mesh(new THREE.ConeGeometry(4.6,2.3,4),roofMat);roof.rotation.y=Math.PI/4;roof.position.y=4.25;roof.scale.set(1,.65,.8);roof.castShadow=true;cabin.add(roof);
+const door=new THREE.Mesh(new THREE.BoxGeometry(1.15,2.2,.12),mat(0x3e3025));door.position.set(0,1.1,2.56);cabin.add(door);cabin.position.set(15,0,-1);scene.add(cabin);
+function makePerson(shirt,pants,hair){const g=new THREE.Group();const skin=mat(0xd6a17d),top=mat(shirt),bottom=mat(pants),hairM=mat(hair);
+const body=new THREE.Mesh(new THREE.CapsuleGeometry(.38,.72,4,8),top);body.position.y=1.45;body.castShadow=true;g.add(body);
+const head=new THREE.Mesh(new THREE.SphereGeometry(.31,12,10),skin);head.position.y=2.25;head.castShadow=true;g.add(head);
+const haircap=new THREE.Mesh(new THREE.SphereGeometry(.33,12,8,0,Math.PI*2,0,Math.PI*.62),hairM);haircap.position.set(0,2.34,-.035);g.add(haircap);
+const legs=[];for(const x of [-.19,.19]){const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.14,.65,3,6),bottom);leg.position.set(x,.62,0);leg.castShadow=true;g.add(leg);legs.push(leg)}
+for(const x of [-.48,.48]){const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.58,3,6),top);arm.position.set(x,1.47,0);arm.rotation.z=x*.45;g.add(arm)}
+return {group:g,legs}}
+function makeHeroine(){
+ const g=new THREE.Group(),skin=mat(0xe4b493),hair=mat(0x38251f),cloth=mat(0x456f83),skirt=mat(0x344e60),leather=mat(0x563b2a),gold=mat(0xc5a45b);
+ const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.34,.68,5,12),cloth);torso.position.y=1.48;torso.castShadow=true;g.add(torso);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.31,16,14),skin);head.position.y=2.28;head.castShadow=true;g.add(head);
+ const hairTop=new THREE.Mesh(new THREE.SphereGeometry(.345,16,12),hair);hairTop.scale.set(1.04,.9,1.08);hairTop.position.set(0,2.39,-.035);g.add(hairTop);
+ const hairBack=new THREE.Mesh(new THREE.CapsuleGeometry(.19,.68,5,10),hair);hairBack.position.set(0,1.98,-.25);hairBack.rotation.x=-.15;g.add(hairBack);
+ for(const side of [-1,1]){const lock=new THREE.Mesh(new THREE.CapsuleGeometry(.085,.48,4,8),hair);lock.position.set(side*.27,2.08,.015);lock.rotation.z=side*-.12;g.add(lock)}
+ const belt=new THREE.Mesh(new THREE.CylinderGeometry(.35,.35,.12,12),leather);belt.position.y=1.12;g.add(belt);
+ const buckle=new THREE.Mesh(new THREE.BoxGeometry(.13,.13,.05),gold);buckle.position.set(0,1.12,.36);g.add(buckle);
+ const skirtMesh=new THREE.Mesh(new THREE.CylinderGeometry(.32,.48,.52,12),skirt);skirtMesh.position.y=.91;g.add(skirtMesh);
+ const legs=[],arms=[];
+ for(const x of [-.18,.18]){const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.13,.62,4,8),skin);leg.position.set(x,.48,0);leg.castShadow=true;g.add(leg);legs.push(leg);
+  const boot=new THREE.Mesh(new THREE.BoxGeometry(.27,.2,.42),leather);boot.position.set(x,.16,.08);g.add(boot)}
+ for(const x of [-.46,.46]){const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.56,4,8),cloth);arm.position.set(x,1.47,0);arm.rotation.z=x*.42;g.add(arm);arms.push(arm)}
+ return {group:g,legs,arms};
+}
+const player=makeHeroine();player.group.position.set(0,0,3);scene.add(player.group);
+const npc=makePerson(0x9a6d91,0x51465c,0x34251e);npc.group.position.set(8,0,3);scene.add(npc.group);
+
+function makeSword(parent){
+ const sword=new THREE.Group();
+ const grip=new THREE.Mesh(new THREE.CylinderGeometry(.055,.06,.42,8),mat(0x493323));grip.position.y=-.08;sword.add(grip);
+ const guard=new THREE.Mesh(new THREE.BoxGeometry(.42,.09,.12),mat(0xc5a45b));guard.position.y=.16;sword.add(guard);
+ const bladeMat=new THREE.MeshStandardMaterial({color:0xcbd8df,metalness:.75,roughness:.25});
+ const blade=new THREE.Mesh(new THREE.BoxGeometry(.13,.95,.055),bladeMat);blade.position.y=.67;sword.add(blade);
+ const tip=new THREE.Mesh(new THREE.ConeGeometry(.092,.22,4),bladeMat);tip.position.y=1.24;tip.rotation.z=Math.PI;sword.add(tip);
+ sword.position.set(.49,1.23,.08);sword.rotation.z=-.22;parent.add(sword);return sword;
+}
+const playerSword=makeSword(player.group);
+const enemies=[];
+function makeEnemy(x,z,shirt){
+ const person=makePerson(shirt,0x30323a,0x292323);person.group.position.set(x,0,z);
+ makeSword(person.group);scene.add(person.group);enemies.push({person,hp:3,cooldown:0,alive:true,alert:false});
+}
+makeEnemy(-13,-11,0x9b5147);makeEnemy(18,13,0x66558e);makeEnemy(-24,9,0x9a7844);
+makeEnemy(12,-18,0x487c76);makeEnemy(-8,22,0x8a5b36);makeEnemy(25,-5,0x6b789b);
+makeEnemy(-28,-16,0x8b526f);makeEnemy(4,27,0x657b42);makeEnemy(30,18,0x9b6844);
+const npcMarker=new THREE.Mesh(new THREE.SphereGeometry(.12,12,8),mat(0xe5d38a));npcMarker.position.set(8,3,3);scene.add(npcMarker);
+const resources=[];function resource(x,z,type){const group=new THREE.Group();let mesh;if(type==="wood"){mesh=new THREE.Mesh(new THREE.CylinderGeometry(.12,.16,1.4,6),woodMat);mesh.rotation.z=Math.PI/2;mesh.position.y=.18}else{mesh=new THREE.Mesh(new THREE.SphereGeometry(.38,8,6),mat(0x8d9b7a));mesh.position.y=.3}group.add(mesh);const glow=new THREE.Mesh(new THREE.TorusGeometry(.55,.045,6,18),new THREE.MeshBasicMaterial({color:type==="wood"?0xc2d58c:0x77cbd1}));glow.rotation.x=Math.PI/2;glow.position.y=.08;group.add(glow);group.position.set(x,0,z);scene.add(group);resources.push({group,type,active:true})}
+[[-4,-5,"wood"],[4,-8,"stone"],[11,9,"wood"],[-9,10,"stone"],[20,7,"wood"],[-22,-8,"wood"],[2,15,"stone"]].forEach(a=>resource(...a));
+const keys={};let started=false,camYaw=0,camPitch=.25,drag=false,lastX=0,lastY=0,clockMinutes=8*60,stats={hunger:78,thirst:72,morale:68,comfort:15},inv={wood:1,stone:0,water:1,food:2};let toastTimer,health=100,attackCooldown=0,playerSwing=0,gameOver=false,money=0,weaponDamage=1,armorLevel=0,moveBonus=0;
+const toast=t=>{const el=document.querySelector('#toast');el.textContent=t;el.style.opacity=1;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.style.opacity=0,2100)};
+const prompt=document.querySelector('#prompt');
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key.toLowerCase()==='e'&&started)interact();if(e.key.toLowerCase()==='f'&&started)attack()});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+renderer.domElement.addEventListener('pointerdown',e=>{drag=true;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId)});
+renderer.domElement.addEventListener('pointerup',()=>drag=false);
+renderer.domElement.addEventListener('pointermove',e=>{if(!drag||!started)return;camYaw-=(e.clientX-lastX)*.006;camPitch=Math.max(-.05,Math.min(.75,camPitch+(e.clientY-lastY)*.004));lastX=e.clientX;lastY=e.clientY});
+document.querySelector('#play').onclick=()=>{started=true;document.querySelector('#start').style.display='none';toast('Vadide hayatta kalma yolculuğun başladı.')};
+document.querySelector('#cameraBtn')?.addEventListener('click',()=>{});
+document.querySelectorAll('[data-key]').forEach(b=>{const k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false))});
+document.querySelector('#mobileE').onclick=()=>interact();document.querySelector('#mobileAttack').onclick=()=>attack();renderer.domElement.addEventListener('click',()=>{if(started&&!document.querySelector('#shop').style.display.includes('block'))attack()});
+function toggleShop(force){const el=document.querySelector('#shop');el.style.display=force===undefined?(el.style.display==='block'?'none':'block'):(force?'block':'none');updateHud()}
+document.querySelector('#shopToggle').onclick=()=>toggleShop();document.querySelector('#shopClose').onclick=()=>toggleShop(false);
+addEventListener('keydown',e=>{if(e.key.toLowerCase()==='b'&&started)toggleShop()});
+document.querySelectorAll('[data-buy]').forEach(button=>button.onclick=()=>{
+ const item=button.dataset.buy,prices={blade:35,armor:45,heal:20,boots:30},cost=prices[item];
+ if(money<cost){toast('Yeterli paran yok.');return}
+ if(item==='blade'&&weaponDamage>1){toast('Bu kılıç zaten alındı.');return}
+ if(item==='armor'&&armorLevel>0){toast('Zırh zaten alındı.');return}
+ if(item==='boots'&&moveBonus>0){toast('Hızlı botlar zaten alındı.');return}
+ if(item==='heal'&&health>=100){toast('Canın zaten dolu.');return}
+ money-=cost;
+ if(item==='blade'){weaponDamage=2;button.disabled=true;button.textContent='Alındı'}
+ if(item==='armor'){armorLevel=1;button.disabled=true;button.textContent='Alındı'}
+ if(item==='boots'){moveBonus=1.4;button.disabled=true;button.textContent='Alındı'}
+ if(item==='heal')health=Math.min(100,health+35);
+ updateHud();toast('Satın alma tamamlandı!');
+});
+function nearTarget(){let best=null,dist=3.0;for(const r of resources){if(!r.active)continue;const d=player.group.position.distanceTo(r.group.position);if(d<dist){best=r;dist=d}}const nd=player.group.position.distanceTo(npc.group.position);if(nd<2.8&&nd<dist){best={type:'npc',active:true};dist=nd}const cd=player.group.position.distanceTo(cabin.position);if(cd<4&&cd<dist){best={type:'cabin',active:true};dist=cd}return best}
+function interact(){const t=nearTarget();if(!t){toast('Etkileşim için bir karaktere, kaynağa veya barınağa yaklaş.');return}
+if(t.type==='npc'){stats.morale=Math.min(100,stats.morale+7);toast('Elif: Merhaba! Vadide yeni misin? Dere batıda, barınak ise biraz ileride.');return}
+if(t.type==='cabin'){stats.comfort=Math.min(100,stats.comfort+5);toast('Barınağı kontrol ettin. Konfor +5.');return}
+if(t.type==='wood'){inv.wood++;toast('Dal topladın. Odun: '+inv.wood)}else{inv.stone++;toast('Taş topladın. Taş: '+inv.stone)}t.active=false;scene.remove(t.group)}
+function attack(){
+ if(!started||gameOver||attackCooldown>0)return;
+ attackCooldown=.62;playerSwing=.28;playerSword.rotation.z=-1.25;
+ const facing=new THREE.Vector3(Math.sin(player.group.rotation.y),0,Math.cos(player.group.rotation.y));
+ let hit=null,best=2.65;
+ for(const enemy of enemies){if(!enemy.alive)continue;const delta=enemy.person.group.position.clone().sub(player.group.position);const d=delta.length();if(d<best&&d>.01&&facing.dot(delta.normalize())>.05){best=d;hit=enemy}}
+ if(hit){hit.hp-=weaponDamage;hit.person.group.position.addScaledVector(facing,.45);toast(hit.hp<=0?'Rakip etkisiz hale geldi.':'Kılıç isabet etti!');if(hit.hp<=0){hit.alive=false;money+=12;scene.remove(hit.person.group);toast('Rakibi yendin! +12 🪙');updateHud()}}
+ else toast('Kılıç savuruşu boşa gitti.');
+}
+function updateHud(){document.querySelector('#moneyN').textContent=money;document.querySelector('#moneyHud').textContent=money;document.querySelector('#healthN').textContent=Math.max(0,Math.ceil(health));document.querySelector('#healthB').style.width=Math.max(0,health)+'%';document.querySelector('#enemyN').textContent=enemies.filter(e=>e.alive).length+' düşman';for(const k of ['hunger','thirst','morale','comfort']){document.querySelector('#'+k+'N').textContent=Math.round(stats[k]);document.querySelector('#'+k+'B').style.width=stats[k]+'%'}const h=Math.floor(clockMinutes/60)%24,m=clockMinutes%60;document.querySelector('#clock').textContent=`1. Gün · ${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')} · ${h>19||h<6?'Serin gece':'Açık hava'}`}
+const clock=new THREE.Clock();let elapsed=0;
+function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);if(started&&!gameOver){
+ const forward=new THREE.Vector3(-Math.sin(camYaw),0,-Math.cos(camYaw));const right=new THREE.Vector3(Math.cos(camYaw),0,-Math.sin(camYaw));const move=new THREE.Vector3();
+ if(keys.w)move.add(forward);if(keys.s)move.sub(forward);if(keys.a)move.sub(right);if(keys.d)move.add(right);
+ const moving=move.lengthSq()>0;if(moving){move.normalize();const speed=(keys.shift?7.2:4.2)+moveBonus;player.group.position.addScaledVector(move,speed*dt);player.group.rotation.y=Math.atan2(move.x,move.z);player.legs[0].rotation.x=Math.sin(performance.now()*.012)*.65;player.legs[1].rotation.x=-player.legs[0].rotation.x}
+ player.group.position.x=THREE.MathUtils.clamp(player.group.position.x,-42,42);player.group.position.z=THREE.MathUtils.clamp(player.group.position.z,-42,42);
+ attackCooldown=Math.max(0,attackCooldown-dt);
+ if(playerSwing>0){playerSwing-=dt;if(playerSwing<=0)playerSword.rotation.z=-.22}
+ for(const enemy of enemies){if(!enemy.alive)continue;enemy.cooldown=Math.max(0,enemy.cooldown-dt);
+  const delta=player.group.position.clone().sub(enemy.person.group.position);const distance=delta.length();
+  if(distance<19)enemy.alert=true;
+  if(enemy.alert&&distance>1.65){delta.normalize();enemy.person.group.position.addScaledVector(delta,Math.min(2.55*dt,distance-1.55));enemy.person.group.rotation.y=Math.atan2(delta.x,delta.z)}
+  else if(enemy.alert&&enemy.cooldown<=0){enemy.cooldown=1.15;health=Math.max(0,health-(armorLevel?6:10));stats.morale=Math.max(0,stats.morale-1);toast(armorLevel?'Zırh hasarı azalttı!':'Düşman saldırdı! Can -10');updateHud();if(health<=0){gameOver=true;document.querySelector('#objective').innerHTML='<strong>YOLCULUK DURDU</strong>Canın tükendi. Sayfayı yenileyerek yeniden başlayabilirsin.'}}
+ }
+ elapsed+=dt;if(elapsed>12){elapsed=0;clockMinutes+=10;stats.hunger=Math.max(0,stats.hunger-.35);stats.thirst=Math.max(0,stats.thirst-.5);if(stats.hunger<20||stats.thirst<20)stats.morale=Math.max(0,stats.morale-.4);updateHud()}
+ const target=nearTarget();if(target){prompt.style.opacity=1;prompt.textContent=target.type==='npc'?'[E] Elif ile konuş':target.type==='cabin'?'[E] Barınağı kontrol et':'[E] '+(target.type==='wood'?'Dal topla':'Taş topla')}else if(enemies.some(e=>e.alive&&e.person.group.position.distanceTo(player.group.position)<3.2)){prompt.style.opacity=1;prompt.textContent='[F / Tıkla] Kılıçla savun'}else prompt.style.opacity=0;
+ const focus=player.group.position.clone().add(new THREE.Vector3(0,1.25,0));const offset=new THREE.Vector3(Math.sin(camYaw)*8,3.4+camPitch*3,Math.cos(camYaw)*8);camera.position.lerp(focus.clone().add(offset),.09);camera.lookAt(focus);
+ npcMarker.position.y=2.95+Math.sin(performance.now()*.002)*.12;
+ }
+ renderer.render(scene,camera)}
+animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+updateHud();
+</script>
+</body>
+</html>
